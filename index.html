@@ -115,6 +115,8 @@ details.wide{margin-bottom:10px}details.wide summary{cursor:pointer;color:var(--
 .tp{font-size:.88rem;border-radius:10px;padding:8px 12px;margin-bottom:10px;background:var(--bg)}
 .tp.ok{background:var(--goodbg);color:var(--good)}.tp.new{background:var(--sea-soft);color:var(--sea)}.tp.warn{background:var(--warnbg);color:var(--warn)}
 .chipb{font:inherit;font-size:.85rem;border:1px solid currentColor;background:transparent;color:inherit;border-radius:16px;padding:2px 10px;margin:2px;cursor:pointer}
+.stockchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.stockchips span{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:3px 10px;font-size:.85rem}
+.acts select{width:auto;margin:0;padding:6px}
 .srch{display:flex;gap:8px}.srch input{margin:0}.srch .btn{width:auto;padding:8px 18px}
 .warnline{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:.88rem;margin-bottom:12px}
 </style>
@@ -191,7 +193,7 @@ async function load(fromLogin){
     OB=o.map(r=>({date:ymd(r['تاريخ الاستحقاق']),item:r['البند'],v:n0(r['المبلغ']),paid:/مدفوع/.test(r['الحالة']||''),note:r['ملاحظة']||''})).filter(r=>r.date&&r.v);
     BOATS=bo.map(r=>({name:(r['القارب']||'').trim(),price:n0(r['السعر']),cap:num(r['السعة (عدد المشتركين)'])})).filter(r=>r.price);
     INV=iv.map(r=>({item:(r['الصنف']||'').trim(),base:num(r['العدد الأساسي'])})).filter(r=>r.item);
-    MV=mv.map(r=>({date:ymd(r['التاريخ']),trip:r['رقم الرحلة'],item:(r['الصنف']||'').trim(),out:n0(r['طلع']),back:n0(r['رجع']),lost:n0(r['مفقود أو تالف'])})).filter(r=>r.item);
+    MV=mv.map(r=>({date:ymd(r['التاريخ']),trip:r['رقم الرحلة'],item:(r['الصنف']||'').trim(),out:n0(r['طلع']),back:n0(r['رجع']),lost:n0(r['مفقود أو تالف']),add:n0(r['إضافة'])})).filter(r=>r.item);
     BAL=balances();
     document.getElementById('title').textContent=S['اسم المشروع']||'بر وبحر';
     document.querySelector('.out').style.display='';initNav();render();
@@ -371,7 +373,7 @@ function dPL(){if(!window.Chart)return;const a=window._pl||[];const good=css('--
 function vOB(){
   const open=OB.filter(o=>!o.paid).sort((a,b)=>a.date.localeCompare(b.date));const lastSt=BK.length?BK[BK.length-1]:null;const bank=BAL?{v:BAL.bank+(BAL.hasCash?BAL.cash:0),date:D['البنك']||new Date().toISOString().slice(0,10),lbl:BAL.hasCash?'رصيد البنك والخزنة':'رصيد البنك'}:lastSt&&{v:lastSt.v,date:lastSt.date,lbl:'رصيد البنك'};
   let h=asof('الالتزامات');
-  if(!open.length)return h+`<div class="card"><h2>الالتزامات المستقبلية</h2><div class="empty">مفيش التزامات متسجلة. ضيف تجديد الترخيص وأتعاب مكتب التدقيق وأي التزام جاي في تبويب "الالتزامات" في الشيت.</div></div>`;
+  if(!open.length)return h+`<div class="card"><h2>الالتزامات المستقبلية</h2><div class="empty">مفيش التزامات متسجلة. ضيف تجديد الترخيص وأتعاب مكتب التدقيق وأي التزام جاي من صفحة "✍️ إدخال" ← "التزام".</div></div>`;
   const total=sum(open,o=>o.v);const safe=num(S['نسبة الفائض الآمن'])??0.1;
   if(bank){const gap=bank.v-total;const cls=gap<0?'bad':gap<total*safe?'warn':'ok';
     h+=`<div class="status ${cls}"><div class="h">${{ok:'🟢 وضع آمن',warn:'🟡 الرصيد يغطي بفارق بسيط',bad:'🔴 الرصيد الحالي لا يغطي الالتزامات'}[cls]}</div>
@@ -389,16 +391,16 @@ function vOB(){
 // ---------- inventory ----------
 function vInv(){
   let h=asof('المخزن');const has=INV.some(i=>i.base!=null)||MV.length;
-  if(!has)return h+`<div class="card"><h2>المخزن</h2><div class="empty">لسه مفيش أعداد متسجلة. اكتب العدد الأساسي لكل صنف في تبويب "المخزن"، وسجّل اللي بيطلع ويرجع مع كل رحلة في تبويب "حركة المخزن".</div></div>`;
-  const rows=INV.map(i=>{const m=MV.filter(x=>x.item===i.item);const out=sum(m,x=>x.out),back=sum(m,x=>x.back),lost=sum(m,x=>x.lost);
-    return {item:i.item,base:i.base??0,lost,now:(i.base??0)-lost,outside:out-back-lost}});
+  if(!has)return h+`<div class="card"><h2>المخزن</h2><div class="empty">لسه مفيش أعداد متسجلة. سجّل الأعداد من صفحة "✍️ إدخال" ← "المخزن" ← "إضافة (شراء)"، وبعدها اللي بيطلع ويرجع مع كل رحلة.</div></div>`;
+  const rows=INV.map(i=>{const m=MV.filter(x=>x.item===i.item);const out=sum(m,x=>x.out),back=sum(m,x=>x.back),lost=sum(m,x=>x.lost),add=sum(m,x=>x.add);
+    return {item:i.item,base:(i.base??0)+add,lost,now:(i.base??0)+add-lost,outside:Math.max(0,out-back-lost)}});
   const lostT=sum(rows,r=>r.lost);
   h+=`<div class="card"><h2>المخزن</h2><p class="sub">${lostT?`إجمالي المفقود والتالف ${lostT} قطعة`:'مفيش مفقودات متسجلة'}</p><div class="tbl"><table>
-   <tr><th>الصنف</th><th>العدد الأساسي</th><th>مفقود أو تالف</th><th>الموجود حاليًا</th><th>لسه برّه</th></tr>
+   <tr><th>الصنف</th><th>اللي اتشرى</th><th>مفقود أو تالف</th><th>الموجود حاليًا</th><th>لسه برّه</th></tr>
    ${rows.map(r=>`<tr><td>${esc(r.item)}</td><td class="n">${r.base}</td><td class="n ${r.lost?'neg':''}">${r.lost}</td><td class="n"><b>${r.now}</b></td><td class="n">${r.outside>0?`<span class="tag warn">${r.outside}</span>`:'0'}</td></tr>`).join('')}</table></div></div>`;
   const recent=MV.slice().sort((a,b)=>b.date.localeCompare(a.date)).slice(0,20);
-  if(recent.length)h+=`<div class="card"><h2>آخر الحركات</h2><div class="tbl"><table><tr><th>التاريخ</th><th>الرحلة</th><th>الصنف</th><th>طلع</th><th>رجع</th><th>مفقود</th></tr>
-   ${recent.map(m=>`<tr><td>${dshort(m.date)}</td><td>${esc(m.trip)}</td><td>${esc(m.item)}</td><td class="n">${m.out}</td><td class="n">${m.back}</td><td class="n ${m.lost?'neg':''}">${m.lost}</td></tr>`).join('')}</table></div></div>`;
+  if(recent.length)h+=`<div class="card"><h2>آخر الحركات</h2><div class="tbl"><table><tr><th>التاريخ</th><th>الرحلة</th><th>الصنف</th><th>إضافة</th><th>طلع</th><th>رجع</th><th>مفقود</th></tr>
+   ${recent.map(m=>`<tr><td>${dshort(m.date)}</td><td>${esc(m.trip)}</td><td>${esc(m.item)}</td><td class="n">${m.add}</td><td class="n">${m.out}</td><td class="n">${m.back}</td><td class="n ${m.lost?'neg':''}">${m.lost}</td></tr>`).join('')}</table></div></div>`;
   return h}
 
 // ---------- entry (إدخال) ----------
@@ -409,8 +411,10 @@ const FMAP={
   trip:{date:'التاريخ',prog:'البرنامج',status:'الحالة',bPart:'موازنة: المشتركين',bPrice:'موازنة: السعر',bBoat:'موازنة: القارب',bFood:'موازنة: الأكل',price:'سعر القائمة',boat:'فعلي: القارب',boatMethod:'طريقة دفع القارب',food:'فعلي: الأكل',foodMethod:'طريقة دفع الأكل',other:'مصروفات أخرى للرحلة',otherMethod:'طريقة دفع المصروفات الأخرى',note:'ملاحظات'},
   payment:{date:'التاريخ',trip:'رقم الرحلة',name:'اسم الدافع',phone:'التليفون',persons:'عدد الأشخاص',amount:'المبلغ',method:'طريقة الدفع',fee:'رسوم البنك',kind:'النوع',note:'ملاحظة'},
   expense:{date:'التاريخ',item:'البند',cat:'التصنيف',supplier:'المورد',amount:'المبلغ',method:'طريقة الدفع'},
-  statement:{date:'التاريخ',balance:'الرصيد',note:'ملاحظة'}};
-const FORMS=[['payment','دفعة مشترك'],['trip','رحلة'],['expense','مصروف'],['statement','رصيد كشف البنك'],['search','بحث عن عميل']];
+  statement:{date:'التاريخ',balance:'الرصيد',note:'ملاحظة'},
+  obligation:{date:'تاريخ الاستحقاق',item:'البند',amount:'المبلغ',cat:'التصنيف',note:'ملاحظة'},
+  stock:{date:'التاريخ',item:'الصنف',note:'ملاحظة'}};
+const FORMS=[['payment','دفعة مشترك'],['trip','رحلة'],['expense','مصروف'],['obligation','التزام'],['stock','المخزن'],['statement','رصيد كشف البنك'],['search','بحث عن عميل']];
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const attr=v=>esc(v==null?'':String(v));
 
@@ -434,12 +438,14 @@ function vEntry(){
      <button class="btn ghost" onclick="finalizeAll()">اعتماد نهائي لكل اللي فوق</button>`;
   h+=`</div><p class="note" style="text-align:center"><button class="linkbtn" onclick="entryLogout()">خروج من الإدخال</button></p>`;
   return h}
-function dEntry(){if(E.key&&!E.meta&&!E.busy)loadMeta();else tripPick()}
+function dEntry(){if(E.key&&!E.meta&&!E.busy)loadMeta();else{tripPick();stockKind()}}
 
-function itemTitle(o){const d=o.data,typ={trip:'رحلة',payment:'دفعة',expense:'مصروف',statement:'كشف بنك'}[o.type];
+function itemTitle(o){const d=o.data,typ={trip:'رحلة',payment:'دفعة',expense:'مصروف',statement:'كشف بنك',obligation:'التزام',stock:'مخزن'}[o.type];
   if(o.type==='trip'){const miss=!d['فعلي: القارب']&&d['الحالة']!=='مخطط لها'&&d['الحالة']!=='ملغاة';return `<span class="tag">${typ}</span> #${esc(d['رقم'])} · ${dshort(d['التاريخ'])} · ${esc(d['البرنامج'])} · ${esc(d['الحالة'])}${miss?' <span class="tag warn">التكاليف لسه</span>':''}`}
   if(o.type==='payment')return `<span class="tag">${typ}</span> ${esc(d['اسم الدافع'])} · ${esc(d['عدد الأشخاص'])} أشخاص · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])} · ${(t=>t?esc(t.prog)+' '+dshort(t.date):'رحلة #'+esc(d['رقم الرحلة']))(E.meta.trips.find(x=>String(x.no)===String(d['رقم الرحلة'])))}${d['النوع']==='استرداد'?' <span class="tag bad">استرداد</span>':''}`;
   if(o.type==='expense')return `<span class="tag">${typ}</span> ${esc(d['البند'])} · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])}`;
+  if(o.type==='stock'){const k=[['طلع','طلع'],['رجع','رجع'],['مفقود أو تالف','مفقود'],['إضافة','إضافة']].find(([c])=>n0(d[c]));return `<span class="tag">${typ}</span> ${esc(d['الصنف'])} · ${k?k[1]+' '+n0(d[k[0]]):''}${d['رقم الرحلة']?' · رحلة #'+esc(d['رقم الرحلة']):''}`}
+  if(o.type==='obligation')return `<span class="tag">${typ}</span> ${esc(d['البند'])} · ${fmt(n0(d['المبلغ']),3)} · مستحق ${dshort(d['تاريخ الاستحقاق'])}${d['الحالة']==='مدفوعة'?' <span class="tag">مدفوعة</span>':''}`;
   return `<span class="tag">${typ}</span> ${dshort(d['التاريخ'])} · ${fmt(n0(d['الرصيد']),3)}`}
 
 function val(k,def){if(E.edit){const m=FMAP[E.edit.type];const v=E.edit.data[m[k]];return v==null||v===''?(def??''):v}return def??''}
@@ -448,7 +454,7 @@ function F(label,html,wide){return `<label class="${wide?'wide':''}">${label}${h
 
 function formView(type){
   const M=E.meta,d=M.defaults,ed=E.edit&&E.edit.type===type;
-  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك'}[type]}</h2>${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}</div>`;
+  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك',obligation:'التزام',stock:'حركة المخزن'}[type]}</h2>${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}</div>`;
   let b='';
   if(type==='payment'){
     const method=val('method','لينك بنك');
@@ -498,21 +504,54 @@ function formView(type){
       F('المبلغ',`<input name="amount" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('amount'))}" required>`)+
       F('طريقة الدفع',sel('method',M.costMethods,val('method','بنك')));
   }
+  if(type==='obligation'){
+    b=F('تاريخ الاستحقاق',`<input type="date" name="date" value="${attr(val('date'))}" required>`)+
+      F('التصنيف',sel('cat',M.categories,val('cat','تراخيص وحكومية')))+
+      F('البند',`<input name="item" value="${attr(val('item'))}" required placeholder="مثلًا: تجديد الترخيص، أتعاب مكتب التدقيق">`,true)+
+      F('المبلغ',`<input name="amount" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('amount'))}" required>`)+
+      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`)+
+      `<p class="note wide">الالتزام بيظهر في تبويب "الالتزامات" ويتحسب مقابل رصيد البنك والخزنة. ولما يتدفع، اضغط "اتدفع" تحت، فيتسجل مصروف لوحده.</p>`;
+  }
+  if(type==='stock'){
+    const sk={'طلع':'طلع مع رحلة','رجع':'رجع من رحلة','مفقود أو تالف':'مفقود أو تالف','إضافة':'إضافة (شراء)'};
+    let kind='طلع مع رحلة',qty='',tD='',tP='';
+    if(ed){const dd=E.edit.data;for(const [c,k] of Object.entries(sk))if(n0(dd[c])){kind=k;qty=n0(dd[c])}
+      const t=M.trips.find(x=>String(x.no)===String(dd['رقم الرحلة']));if(t){tD=t.date;tP=t.prog}}
+    else{const next=M.trips.filter(t=>t.date>=todayStr()).sort((a,b)=>a.date.localeCompare(b.date))[0];if(next){tD=next.date;tP=next.prog}}
+    const stock=stockNow();
+    b=F('التاريخ',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
+      F('نوع الحركة',sel('kind',M.stockKinds,kind,`onchange="stockKind()"`))+
+      F('الصنف',`<input name="item" list="itemsl" value="${attr(val('item'))}" required autocomplete="off"><datalist id="itemsl">${M.items.map(x=>`<option value="${attr(x)}">`).join('')}</datalist>`)+
+      F('العدد',`<input name="qty" type="number" min="1" step="1" inputmode="numeric" value="${attr(qty)}" required>`)+
+      `<div class="wide fgrid" id="stTrip">${F('تاريخ الرحلة',`<input type="date" name="tripDate" value="${attr(tD)}" onchange="tripPick()">`)}${F('البرنامج',`<input name="prog" value="${attr(tP)}" oninput="tripPick()" autocomplete="off">`)}<div id="tp" class="wide tp"></div></div>`+
+      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true)+
+      (stock.length?`<div class="wide"><h3>الموجود دلوقتي</h3><div class="stockchips">${stock.map(x=>`<span>${esc(x.item)} <b>${x.now}</b>${x.outside>0?` <small>(${x.outside} برّه)</small>`:''}</span>`).join('')}</div></div>`:'')+
+      `<p class="note wide">لو كتبت صنف جديد، هيتضاف للمخزن لوحده.</p>`;
+  }
   if(type==='statement'){
     b=F('تاريخ الكشف',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
       F('الرصيد في الكشف',`<input name="balance" type="number" step="0.001" inputmode="decimal" value="${attr(val('balance'))}" required>`)+
       F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true)+
       `<p class="note wide">اللوحة هتقارن الرصيد ده بالرصيد المحسوب من الحركات، وتنبّهك لو فيه فرق.</p>`;
   }
-  return head+`<form id="ef" class="fgrid" onsubmit="event.preventDefault();saveForm('${type}')">${b}<button class="btn wide" id="esave" type="submit">${ed?'حفظ التعديل':'تسجيل'}</button></form>`}
+  let tail='';
+  if(type==='obligation'&&!ed){const ob=M.obligations||[];
+    tail=`<h3>التزامات لسه ماتدفعتش</h3>`+(ob.length?`<ul class="items">${ob.map(o=>`<li><div><b>${esc(o.item)} · ${fmt(n0(o.amount),3)}</b><span class="note">مستحق ${dname(o.date)}${o.date<todayStr()?' · <span class="neg">متأخر</span>':''}</span></div>
+      <div class="acts"><select id="pm_${attr(o.id)}" aria-label="طريقة الدفع">${M.costMethods.map(m=>`<option>${esc(m)}</option>`).join('')}</select><button class="btn" style="width:auto;padding:6px 12px" onclick="payOb('${attr(o.id)}')">اتدفع</button></div></li>`).join('')}</ul>`:`<div class="empty">مفيش التزامات مستحقة.</div>`)}
+  return head+`<form id="ef" class="fgrid" onsubmit="event.preventDefault();saveForm('${type}')">${b}<button class="btn wide" id="esave" type="submit">${ed?'حفظ التعديل':'تسجيل'}</button></form>`+tail}
+async function payOb(id){const o=(E.meta.obligations||[]).find(x=>x.id===id);const m=document.getElementById('pm_'+id).value;
+  if(!confirm(`تسجيل سداد "${o.item}" بمبلغ ${n0(o.amount).toFixed(3)} (${m}) النهارده؟\nهيتسجل كمصروف ويتخصم من ${m==='كاش'?'الخزنة':'البنك'}.`))return;
+  try{const r=await eapi({action:'payObligation',id,method:m,date:todayStr()});if(r.ok){E.msg=r.msg;await refreshAll()}else{E.err=r.msg;render()}}catch(e){}}
 
 function tripPick(){const f=document.getElementById('ef');if(!f||!f.tripDate)return;const d=f.tripDate.value,pg=f.prog.value.trim(),box=document.getElementById('tp');
-  if(!d){box.innerHTML='<span class="note">اختار تاريخ الرحلة من الكالندر</span>';return}
+  if(!d){box.innerHTML='<span class="note">اختار تاريخ الرحلة</span>';return}
   const nn=x=>String(x||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
   const same=E.meta.trips.filter(t=>t.date===d),hit=pg?same.filter(t=>nn(t.prog)===nn(pg)):same;
   if(hit.length===1){const t=hit[0];box.className='wide tp ok';box.innerHTML=`✓ هتتربط برحلة <b>${esc(t.prog)}</b> · ${dname(t.date)} · ${esc(t.status)}`;if(!pg)f.prog.value=t.prog;return}
   if(same.length>1&&!hit.length||hit.length>1){box.className='wide tp warn';box.innerHTML=`فيه ${same.length} رحلات في اليوم ده، اختار البرنامج: `+same.map(t=>`<button type="button" class="chipb" onclick="document.getElementById('ef').prog.value='${attr(t.prog)}';tripPick()">${esc(t.prog)}</button>`).join(' ');return}
   box.className='wide tp new';box.innerHTML=pg?`مفيش رحلة في التاريخ ده، و<b>هتتسجل رحلة جديدة</b>: ${esc(pg)} · ${dname(d)}`:'مفيش رحلة في التاريخ ده. اكتب البرنامج، وهتتسجل رحلة جديدة لوحدها.'}
+function stockKind(){const f=document.getElementById('ef');const box=document.getElementById('stTrip');if(!f||!box)return;const withTrip=/رحلة/.test(f.kind.value);box.style.display=withTrip?'':'none';if(!withTrip){f.tripDate.value='';f.prog.value=''}else tripPick()}
+function stockNow(){return INV.map(i=>{const m=MV.filter(x=>x.item===i.item);const lost=sum(m,x=>x.lost),add=sum(m,x=>x.add);return {item:i.item,now:(i.base??0)+add-lost,outside:Math.max(0,sum(m,x=>x.out)-sum(m,x=>x.back)-lost)}})}
 function feeAuto(s){const f=s.form.fee;if(f)f.value=s.value==='لينك بنك'?E.meta.defaults.fee:0}
 function searchView(){const r=E.search;
   let h=`<div class="card"><h2>بحث عن عميل</h2><p class="sub">اكتب الاسم أو جزء منه، أو رقم التليفون</p>
