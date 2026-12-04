@@ -135,11 +135,11 @@ function sset(k,remember){try{(remember?localStorage:sessionStorage).setItem(KEY
 function sclear(){try{localStorage.removeItem(KEYSTORE);sessionStorage.removeItem(KEYSTORE)}catch(e){}}
 function loginView(msg){document.getElementById('nav').innerHTML='';document.querySelector('.out').style.display='none';
   document.getElementById('main').innerHTML=`<div class="card login"><h2>الدخول للوحة</h2><p class="sub">اللوحة دي خاصة. اكتب كلمة السر عشان تشوف البيانات.</p>
-  <form onsubmit="event.preventDefault();tryLogin()"><label>كلمة السر<input type="password" id="pw" autocomplete="current-password" required></label>
+  <form onsubmit="event.preventDefault();tryLogin()"><label>كلمة السر<input type="password" id="pw" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" dir="ltr" required></label>
   <label class="chk"><input type="checkbox" id="rem" checked> افتكرني على الجهاز ده</label>
   ${msg?`<p class="warnline">${msg}</p>`:''}<button class="btn" type="submit" id="go">دخول</button></form></div>`;
   setTimeout(()=>{const i=document.getElementById('pw');i&&i.focus()},50)}
-async function tryLogin(){const k=document.getElementById('pw').value;const b=document.getElementById('go');b.disabled=true;b.textContent='جاري التحقق...';
+async function tryLogin(){const k=document.getElementById('pw').value.trim();const b=document.getElementById('go');b.disabled=true;b.textContent='جاري التحقق...';
   sset(k,document.getElementById('rem').checked);await load(true)}
 function logout(){sclear();RAW={};loginView()}
 
@@ -148,7 +148,7 @@ async function load(fromLogin){
   const key=sget();if(!key){loginView();return}
   try{
     const res=await fetchData(key);
-    if(!res.ok){sclear();loginView(res.error==='locked'?'محاولات كتير غلط. استنى ربع ساعة وجرّب تاني.':fromLogin?'كلمة السر غلط.':'');return}
+    if(!res.ok){sclear();loginView(res.error==='locked'?'محاولات كتير غلط. استنى ربع ساعة وجرّب تاني.':res.error==='password'?(fromLogin?'كلمة السر غلط. انتبه للحروف الكبيرة والصغيرة.':''):'السكريبت رد برسالة غير متوقعة ('+esc(res.error||'?')+').');return}
     RAW=res.data||{};
     const [s,d,t,x,b,o,bo,iv,mv]=await Promise.all([tab_('الإعدادات'),opt('تواريخ التحديث'),tab_('الرحلات'),opt('المصروفات الأخرى'),opt('البنك'),opt('الالتزامات'),opt('القوارب'),opt('المخزن'),opt('حركة المخزن')]);
     s.forEach(r=>S[(r['البند']||'').trim()]=r['القيمة']);d.forEach(r=>D[(r['القسم']||'').trim()]=ymd(r['محدث حتى']));
