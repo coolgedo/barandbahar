@@ -427,7 +427,7 @@ function vEntry(){
   h+=E.form==='search'?searchView():`<div class="card">${formView(E.form)}</div>`;
   const open=M.open||[];
   h+=`<div class="card"><div class="rowhead"><h2>آخر إدخالاتي</h2><span class="tag">${open.length} مفتوح</span></div>
-   <p class="sub">تقدر تعدّل أو تحذف أي حاجة هنا. بعد "اعتماد نهائي" بتتقفل وتختفي من القايمة، بس أرقامها بتفضل في اللوحة. القايمة بتشيل آخر ${M.maxOpen} إدخالات: لو اتملت، الأقدم بيتعمد لوحده، وكمان أي إدخال بيتعمد بعد ${M.finalDays} أيام. الرحلات اللي لسه تكاليفها ماتسجلتش بتفضل مفتوحة.</p>`;
+   <p class="sub">تقدر تعدّل أو تحذف أي حاجة هنا.<br>و بعد "اعتماد نهائي" لو تم تاكيد كل شى وصحيح 100% بتتقفل وتختفي من القايمة، بس أرقامها بتفضل في اللوحة.<br>القايمة بتشيل آخر ${M.maxOpen} إدخالات: لو اكتملت القائمه ، الأقدم بيتعمد لوحده، وكمان أي إدخال بيتعمد بعد ${M.finalDays} أيام. الرحلات اللي لسه تكاليفها ماتسجلتش بتفضل مفتوحة.</p>`;
   if(!open.length)h+=`<div class="empty">مفيش إدخالات مفتوحة.</div>`;
   else h+=`<ul class="items">${open.map((o,i)=>`<li><div><b>${itemTitle(o)}</b><span class="note">${esc(o.time||'')}</span></div>
      <div class="acts"><button class="ib" onclick="editEntry(${i})" aria-label="تعديل">✏️</button><button class="ib" onclick="delEntry(${i})" aria-label="حذف">🗑️</button></div></li>`).join('')}</ul>
