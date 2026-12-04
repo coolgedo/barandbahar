@@ -88,6 +88,8 @@ input:focus-visible,select:focus-visible{outline:2px solid var(--sea);outline-of
 .status.ok{background:var(--goodbg);border-color:var(--good)}
 .status.warn{background:var(--warnbg);border-color:var(--warn)}
 .status.bad{background:var(--badbg);border-color:var(--bad)}
+.doc{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;margin-bottom:6px;border-inline-start:4px solid}
+.doc.ok{background:var(--goodbg);border-color:var(--good)}.doc.warn{background:var(--warnbg);border-color:var(--warn)}.doc.bad{background:var(--badbg);border-color:var(--bad)}
 .status .h{font-weight:700;font-size:1.05rem}
 .empty{color:var(--muted);text-align:center;padding:26px 10px}
 .note{font-size:.82rem;color:var(--muted)}
@@ -138,7 +140,7 @@ const API=new URLSearchParams(location.search).get('api')||DEFAULT_API;
 const KEYSTORE='bb-key';
 const MONTHS=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
 const TABS=[['sum','الملخص'],['trips','الرحلات'],['calc','حاسبة التسعير'],['pl','قائمة الدخل'],['ob','الالتزامات'],['inv','المخزن'],['entry','✍️ إدخال']];
-let S={},D={},T=[],X=[],BK=[],OB=[],BOATS=[],INV=[],MV=[],P=[],BAL=null,CUR='د.ك',FEE=0.35,tab='sum',selTrip=null,charts=[];
+let S={},D={},T=[],X=[],BK=[],OB=[],DOCS=[],BOATS=[],INV=[],MV=[],P=[],BAL=null,CUR='د.ك',FEE=0.35,tab='sum',selTrip=null,charts=[];
 
 // ---------- reading ----------
 function csv(t){const o=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
@@ -178,6 +180,7 @@ async function load(fromLogin){
     if(!res.ok){sclear();loginView(res.error==='locked'?'محاولات كتير غلط. استنى ربع ساعة وجرّب تاني.':res.error==='password'?(fromLogin?'كلمة السر غلط. انتبه للحروف الكبيرة والصغيرة.':''):'السكريبت رد برسالة غير متوقعة ('+esc(res.error||'?')+').');return}
     RAW=res.data||{};
     const [s,d,t,x,b,o,bo,iv,mv,pp]=await Promise.all([tab_('الإعدادات'),opt('تواريخ التحديث'),tab_('الرحلات'),opt('المصروفات الأخرى'),opt('البنك'),opt('الالتزامات'),opt('القوارب'),opt('المخزن'),opt('حركة المخزن'),opt('الدفعات')]);
+    const dc=await opt('المستندات');
     s.forEach(r=>S[(r['البند']||'').trim()]=r['القيمة']);d.forEach(r=>D[(r['القسم']||'').trim()]=ymd(r['محدث حتى']));
     CUR=S['العملة']||'د.ك';FEE=num(S['رسوم البنك لكل لينك'])??num(S['رسوم البنك لكل مشترك'])??0.35;
     P=pp.map(r=>{const sg=(r['النوع']||'دفع').trim()==='استرداد'?-1:1;return {date:ymd(r['التاريخ']),trip:String(r['رقم الرحلة']).trim(),persons:n0(r['عدد الأشخاص']),amount:n0(r['المبلغ']),method:(r['طريقة الدفع']||'').trim(),fee:n0(r['رسوم البنك']),sg}}).filter(p=>p.trip);
@@ -196,6 +199,9 @@ async function load(fromLogin){
     BK=b.map(r=>({date:ymd(r['التاريخ']),v:num(r['الرصيد'])})).filter(r=>r.date&&r.v!=null).sort((a,b)=>a.date.localeCompare(b.date));
     OB=o.map(r=>({date:ymd(r['تاريخ الاستحقاق']),item:r['البند'],v:n0(r['المبلغ']),paid:/مدفوع/.test(r['الحالة']||''),note:r['ملاحظة']||''})).filter(r=>r.date&&r.v);
     BOATS=bo.map(r=>({name:(r['القارب']||'').trim(),price:n0(r['السعر']),cap:num(r['السعة (عدد المشتركين)'])})).filter(r=>r.price);
+    {const all=dc.map(r=>({kind:(r['النوع']||'').trim(),name:(r['الاسم']||'').trim(),date:ymd(r['تاريخ الانتهاء']),v:n0(r['تكلفة التجديد']),note:(r['ملاحظة']||'').trim()})).filter(r=>r.date&&r.kind);
+     const last={};all.forEach(r=>{const k=r.kind+'|'+r.name.replace(/\s+/g,' ');if(!last[k]||r.date>last[k].date)last[k]=r});
+     DOCS=Object.values(last).sort((a,b)=>a.date.localeCompare(b.date))}
     INV=iv.map(r=>({item:(r['الصنف']||'').trim(),base:num(r['العدد الأساسي'])})).filter(r=>r.item);
     MV=mv.map(r=>({date:ymd(r['التاريخ']),trip:r['رقم الرحلة'],item:(r['الصنف']||'').trim(),out:n0(r['طلع']),back:n0(r['رجع']),lost:n0(r['مفقود أو تالف']),add:n0(r['إضافة'])})).filter(r=>r.item);
     BAL=balances();
@@ -374,10 +380,20 @@ function dPL(){if(!window.Chart)return;const a=window._pl||[];const good=css('--
     options:chartOpts({plugins:{legend:{display:true,position:'bottom',labels:{color:css('--muted'),font:{family:'Readex Pro'}}},tooltip:{callbacks:{label:c=>' '+c.dataset.label+': '+fmt(c.parsed.y)}}},scales:{x:{},y:{}}})}))}
 
 // ---------- obligations ----------
+const docDays=d=>{const t=todayStr();return Math.round((new Date(d+'T00:00:00')-new Date(t+'T00:00:00'))/864e5)};
+const docCls=d=>{const n=docDays(d);return n<=30?'bad':n<=90?'warn':'ok'};
+const docTitle=x=>x.kind+(x.name?' - '+x.name:'');
+function docsCard(){
+  if(!DOCS.length)return `<div class="card"><h2>المستندات والتراخيص</h2><div class="empty">مفيش مستندات متسجلة. سجّل ترخيص الشركة وأي مستند ليه تاريخ انتهاء من صفحة "✍️ إدخال" ← "مستند".</div></div>`;
+  const c={bad:0,warn:0,ok:0};DOCS.forEach(x=>c[docCls(x.date)]++);
+  return `<div class="card"><h2>المستندات والتراخيص</h2><p class="sub">${c.bad?'🔴 '+c.bad+' ':''}${c.warn?'🟡 '+c.warn+' ':''}${c.ok?'🟢 '+c.ok:''} · 🔴 منتهي أو فاضل شهر أو أقل · 🟡 أقل من ٣ شهور · 🟢 أكتر</p>
+   ${DOCS.map(x=>{const n=docDays(x.date);return `<div class="doc ${docCls(x.date)}"><div><b>${esc(docTitle(x))}</b><div class="note">ينتهي ${dname(x.date)} · ${n<0?'منتهي من '+(-n)+' يوم':n===0?'بينتهي النهارده':'فاضل '+n+' يوم'}${x.note?' · '+esc(x.note):''}</div></div><div class="num">${x.v?fmt(x.v):''}</div></div>`}).join('')}
+   <p class="note">لما تجدد مستند، سجّله تاني من صفحة الإدخال بتاريخ الانتهاء الجديد، وسجّل المبلغ اللي اتدفع كمصروف.</p></div>`}
 function vOB(){
-  const open=OB.filter(o=>!o.paid).sort((a,b)=>a.date.localeCompare(b.date));const lastSt=BK.length?BK[BK.length-1]:null;const bank=BAL?{v:BAL.bank+(BAL.hasCash?BAL.cash:0),date:D['البنك']||new Date().toISOString().slice(0,10),lbl:BAL.hasCash?'رصيد البنك والخزنة':'رصيد البنك'}:lastSt&&{v:lastSt.v,date:lastSt.date,lbl:'رصيد البنك'};
+  const docOb=DOCS.filter(x=>x.v>0).map(x=>({date:x.date,item:'تجديد '+docTitle(x),v:x.v,note:'من المستندات',doc:1}));
+  const open=OB.filter(o=>!o.paid).concat(docOb).sort((a,b)=>a.date.localeCompare(b.date));const lastSt=BK.length?BK[BK.length-1]:null;const bank=BAL?{v:BAL.bank+(BAL.hasCash?BAL.cash:0),date:D['البنك']||new Date().toISOString().slice(0,10),lbl:BAL.hasCash?'رصيد البنك والخزنة':'رصيد البنك'}:lastSt&&{v:lastSt.v,date:lastSt.date,lbl:'رصيد البنك'};
   let h=asof('الالتزامات');
-  if(!open.length)return h+`<div class="card"><h2>الالتزامات المستقبلية</h2><div class="empty">مفيش التزامات متسجلة. ضيف تجديد الترخيص وأتعاب مكتب التدقيق وأي التزام جاي من صفحة "✍️ إدخال" ← "التزام".</div></div>`;
+  if(!open.length)return h+docsCard()+`<div class="card"><h2>الالتزامات المستقبلية</h2><div class="empty">مفيش التزامات متسجلة. ضيف تجديد الترخيص وأتعاب مكتب التدقيق وأي التزام جاي من صفحة "✍️ إدخال" ← "التزام".</div></div>`;
   const total=sum(open,o=>o.v);const safe=num(S['نسبة الفائض الآمن'])??0.1;
   if(bank){const gap=bank.v-total;const cls=gap<0?'bad':gap<total*safe?'warn':'ok';
     h+=`<div class="status ${cls}"><div class="h">${{ok:'🟢 وضع آمن',warn:'🟡 الرصيد يغطي بفارق بسيط',bad:'🔴 الرصيد الحالي لا يغطي الالتزامات'}[cls]}</div>
@@ -390,7 +406,7 @@ function vOB(){
      return `<tr><td>${dname(o.date)} ${late?'<span class="tag bad">متأخر</span>':''}</td><td>${esc(o.item)}${o.note?`<br><span class="note">${esc(o.note)}</span>`:''}</td><td class="n">${fmt(o.v)}</td><td class="n">${fmt(o.v/trips)} <span class="note">(${trips} رحلة)</span></td></tr>`}).join('')}
    <tr class="tot"><td></td><td>الإجمالي</td><td class="n">${fmt(total)}</td><td></td></tr></table></div>
    <p class="note">"كل رحلة لازم تحوّش" = المبلغ ÷ عدد الرحلات المتوقعة لحد ميعاد الاستحقاق، على أساس متوسط الرحلات في الشهر.</p></div>`;
-  return h}
+  return h+docsCard()}
 
 // ---------- inventory ----------
 function vInv(){
@@ -417,9 +433,10 @@ const FMAP={
   expense:{date:'التاريخ',item:'البند',cat:'التصنيف',supplier:'المورد',amount:'المبلغ',method:'طريقة الدفع'},
   statement:{date:'التاريخ',balance:'الرصيد',note:'ملاحظة'},
   obligation:{date:'تاريخ الاستحقاق',item:'البند',amount:'المبلغ',cat:'التصنيف',note:'ملاحظة'},
-  stock:{date:'التاريخ',item:'الصنف',note:'ملاحظة'}};
-const FORMS=[['payment','دفعة مشترك'],['trip','رحلة'],['expense','مصروف'],['obligation','التزام'],['stock','المخزن'],['statement','رصيد كشف البنك'],['search','بحث عن عميل']];
-const TIPS={"trip": "عدد المشتركين والإيراد ورسوم البنك بيتحسبوا لوحدهم من الدفعات.", "obligation": "الالتزام بيظهر في تبويب \"الالتزامات\" ويتحسب مقابل رصيد البنك والخزنة. ولما يتدفع، اضغط \"اتدفع\" تحت، فيتسجل مصروف لوحده.", "stock": "لو كتبت صنف جديد، هيتضاف للمخزن لوحده.", "statement": "اللوحة هتقارن الرصيد ده بالرصيد المحسوب من الحركات، وتنبّهك لو فيه فرق.", "payment": "رسوم البنك بتتحسب مرة واحدة لكل عملية دفع بلينك، حتى لو الدفعة عن كذا شخص. ولو مفيش رحلة في التاريخ اللي اخترته، اكتب البرنامج وهتتسجل رحلة جديدة لوحدها.", "expense": "أي مصروف بنك بيتخصم من رصيد البنك، والكاش من الخزنة."};
+  stock:{date:'التاريخ',item:'الصنف',note:'ملاحظة'},
+  doc:{kind:'النوع',name:'الاسم',date:'تاريخ الانتهاء',cost:'تكلفة التجديد',note:'ملاحظة'}};
+const FORMS=[['payment','دفعة مشترك'],['trip','رحلة'],['expense','مصروف'],['obligation','التزام'],['doc','مستند'],['stock','المخزن'],['statement','رصيد كشف البنك'],['search','بحث عن عميل']];
+const TIPS={"doc": "سجّل أي مستند ليه تاريخ انتهاء، زي ترخيص الشركة. تكلفة التجديد بتنزل لوحدها في الالتزامات في شهر الانتهاء. ولما تجدده، سجّله تاني بتاريخ الانتهاء الجديد، وسجّل المبلغ كمصروف.", "trip": "عدد المشتركين والإيراد ورسوم البنك بيتحسبوا لوحدهم من الدفعات.", "obligation": "الالتزام بيظهر في تبويب \"الالتزامات\" ويتحسب مقابل رصيد البنك والخزنة. ولما يتدفع، اضغط \"اتدفع\" تحت، فيتسجل مصروف لوحده.", "stock": "لو كتبت صنف جديد، هيتضاف للمخزن لوحده.", "statement": "اللوحة هتقارن الرصيد ده بالرصيد المحسوب من الحركات، وتنبّهك لو فيه فرق.", "payment": "رسوم البنك بتتحسب مرة واحدة لكل عملية دفع بلينك، حتى لو الدفعة عن كذا شخص. ولو مفيش رحلة في التاريخ اللي اخترته، اكتب البرنامج وهتتسجل رحلة جديدة لوحدها.", "expense": "أي مصروف بنك بيتخصم من رصيد البنك، والكاش من الخزنة."};
 const infoBtn=`<button type="button" class="infob" aria-label="شرح" onclick="this.closest('.card').querySelector('.tipbox').classList.toggle('show')">ⓘ</button>`;
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const attr=v=>esc(v==null?'':String(v));
@@ -446,11 +463,12 @@ function vEntry(){
   return h}
 function dEntry(){if(E.key&&!E.meta&&!E.busy)loadMeta();else{tripPick();stockKind()}}
 
-function itemTitle(o){const d=o.data,typ={trip:'رحلة',payment:'دفعة',expense:'مصروف',statement:'كشف بنك',obligation:'التزام',stock:'مخزن'}[o.type];
+function itemTitle(o){const d=o.data,typ={trip:'رحلة',payment:'دفعة',expense:'مصروف',statement:'كشف بنك',obligation:'التزام',stock:'مخزن',doc:'مستند'}[o.type];
   if(o.type==='trip'){const miss=!d['فعلي: القارب']&&d['الحالة']!=='مخطط لها'&&d['الحالة']!=='ملغاة';return `<span class="tag">${typ}</span> #${esc(d['رقم'])} · ${dshort(d['التاريخ'])} · ${esc(d['البرنامج'])} · ${esc(d['الحالة'])}${miss?' <span class="tag warn">التكاليف لسه</span>':''}`}
   if(o.type==='payment')return `<span class="tag">${typ}</span> ${esc(d['اسم الدافع'])} · ${esc(d['عدد الأشخاص'])} أشخاص · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])} · ${(t=>t?esc(t.prog)+' '+dshort(t.date):'رحلة #'+esc(d['رقم الرحلة']))(E.meta.trips.find(x=>String(x.no)===String(d['رقم الرحلة'])))}${d['النوع']==='استرداد'?' <span class="tag bad">استرداد</span>':''}`;
   if(o.type==='expense')return `<span class="tag">${typ}</span> ${esc(d['البند'])} · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])}`;
   if(o.type==='stock'){const k=[['طلع','طلع'],['رجع','رجع'],['مفقود أو تالف','مفقود'],['إضافة','إضافة']].find(([c])=>n0(d[c]));return `<span class="tag">${typ}</span> ${esc(d['الصنف'])} · ${k?k[1]+' '+n0(d[k[0]]):''}${d['رقم الرحلة']?' · رحلة #'+esc(d['رقم الرحلة']):''}`}
+  if(o.type==='doc')return `<span class="tag">${typ}</span> ${esc(d['النوع'])}${d['الاسم']?' - '+esc(d['الاسم']):''} · ينتهي ${dshort(d['تاريخ الانتهاء'])}${n0(d['تكلفة التجديد'])?' · '+fmt(n0(d['تكلفة التجديد']),3):''}`;
   if(o.type==='obligation')return `<span class="tag">${typ}</span> ${esc(d['البند'])} · ${fmt(n0(d['المبلغ']),3)} · مستحق ${dshort(d['تاريخ الاستحقاق'])}${d['الحالة']==='مدفوعة'?' <span class="tag">مدفوعة</span>':''}`;
   return `<span class="tag">${typ}</span> ${dshort(d['التاريخ'])} · ${fmt(n0(d['الرصيد']),3)}`}
 
@@ -461,7 +479,7 @@ function F(label,html,wide){return `<label class="${wide?'wide':''}">${label}${h
 function formView(type){
   const M=E.meta,d=M.defaults,ed=E.edit&&E.edit.type===type;
   const tip=TIPS[type];
-  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك',obligation:'التزام',stock:'حركة المخزن'}[type]}</h2><div class="hbtns">${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}${tip?infoBtn:''}</div></div>${tip?`<div class="tipbox">${tip}</div>`:''}`;
+  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك',obligation:'التزام',stock:'حركة المخزن',doc:'مستند'}[type]}</h2><div class="hbtns">${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}${tip?infoBtn:''}</div></div>${tip?`<div class="tipbox">${tip}</div>`:''}`;
   let b='';
   if(type==='payment'){
     const method=val('method','لينك بنك');
@@ -531,6 +549,13 @@ function formView(type){
       `<div class="wide fgrid" id="stTrip">${F('تاريخ الرحلة',`<input type="date" name="tripDate" value="${attr(tD)}" onchange="tripPick()">`)}${F('البرنامج',`<input name="prog" value="${attr(tP)}" oninput="tripPick()" autocomplete="off">`)}<div id="tp" class="wide tp"></div></div>`+
       F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true)+
       (stock.length?`<div class="wide"><h3>الموجود دلوقتي</h3><div class="stockchips">${stock.map(x=>`<span>${esc(x.item)} <b>${x.now}</b>${x.outside>0?` <small>(${x.outside} برّه)</small>`:''}</span>`).join('')}</div></div>`:'');
+  }
+  if(type==='doc'){
+    b=F('نوع المستند',sel('kind',M.docTypes||['ترخيص الشركة','ترخيص القارب/الملاحة','تأمين','أخرى'],val('kind','ترخيص الشركة')))+
+      F('الاسم أو الرقم <span class="note">(اختياري)</span>',`<input name="name" value="${attr(val('name'))}" placeholder="مثلًا: ترخيص تجاري">`)+
+      F('تاريخ الانتهاء',`<input type="date" name="date" value="${attr(val('date'))}" required>`)+
+      F('تكلفة التجديد <span class="note">(لو معروفة)</span>',`<input name="cost" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('cost'))}">`)+
+      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true);
   }
   if(type==='statement'){
     b=F('تاريخ الكشف',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
