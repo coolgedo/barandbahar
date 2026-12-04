@@ -112,6 +112,9 @@ details.wide{margin-bottom:10px}details.wide summary{cursor:pointer;color:var(--
 .items li b{font-weight:500}.items li .note{display:block;margin-top:2px}
 .acts{display:flex;gap:4px;flex-shrink:0}
 .ib{font-size:1rem;background:var(--bg);border:1px solid var(--line);border-radius:8px;width:38px;height:38px;cursor:pointer}
+.tp{font-size:.88rem;border-radius:10px;padding:8px 12px;margin-bottom:10px;background:var(--bg)}
+.tp.ok{background:var(--goodbg);color:var(--good)}.tp.new{background:var(--sea-soft);color:var(--sea)}.tp.warn{background:var(--warnbg);color:var(--warn)}
+.chipb{font:inherit;font-size:.85rem;border:1px solid currentColor;background:transparent;color:inherit;border-radius:16px;padding:2px 10px;margin:2px;cursor:pointer}
 .srch{display:flex;gap:8px}.srch input{margin:0}.srch .btn{width:auto;padding:8px 18px}
 .warnline{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:.88rem;margin-bottom:12px}
 </style>
@@ -431,11 +434,11 @@ function vEntry(){
      <button class="btn ghost" onclick="finalizeAll()">اعتماد نهائي لكل اللي فوق</button>`;
   h+=`</div><p class="note" style="text-align:center"><button class="linkbtn" onclick="entryLogout()">خروج من الإدخال</button></p>`;
   return h}
-function dEntry(){if(E.key&&!E.meta&&!E.busy)loadMeta()}
+function dEntry(){if(E.key&&!E.meta&&!E.busy)loadMeta();else tripPick()}
 
 function itemTitle(o){const d=o.data,typ={trip:'رحلة',payment:'دفعة',expense:'مصروف',statement:'كشف بنك'}[o.type];
   if(o.type==='trip'){const miss=!d['فعلي: القارب']&&d['الحالة']!=='مخطط لها'&&d['الحالة']!=='ملغاة';return `<span class="tag">${typ}</span> #${esc(d['رقم'])} · ${dshort(d['التاريخ'])} · ${esc(d['البرنامج'])} · ${esc(d['الحالة'])}${miss?' <span class="tag warn">التكاليف لسه</span>':''}`}
-  if(o.type==='payment')return `<span class="tag">${typ}</span> ${esc(d['اسم الدافع'])} · ${esc(d['عدد الأشخاص'])} أشخاص · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])} · رحلة #${esc(d['رقم الرحلة'])}${d['النوع']==='استرداد'?' <span class="tag bad">استرداد</span>':''}`;
+  if(o.type==='payment')return `<span class="tag">${typ}</span> ${esc(d['اسم الدافع'])} · ${esc(d['عدد الأشخاص'])} أشخاص · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])} · ${(t=>t?esc(t.prog)+' '+dshort(t.date):'رحلة #'+esc(d['رقم الرحلة']))(E.meta.trips.find(x=>String(x.no)===String(d['رقم الرحلة'])))}${d['النوع']==='استرداد'?' <span class="tag bad">استرداد</span>':''}`;
   if(o.type==='expense')return `<span class="tag">${typ}</span> ${esc(d['البند'])} · ${fmt(n0(d['المبلغ']),3)} · ${esc(d['طريقة الدفع'])}`;
   return `<span class="tag">${typ}</span> ${dshort(d['التاريخ'])} · ${fmt(n0(d['الرصيد']),3)}`}
 
@@ -448,10 +451,13 @@ function formView(type){
   const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك'}[type]}</h2>${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}</div>`;
   let b='';
   if(type==='payment'){
-    const trips=M.trips.filter(t=>!t.final||String(t.no)===String(val('trip')));
-    if(!trips.length)return head+`<div class="empty">مفيش رحلات مفتوحة. سجّل الرحلة الأول من "رحلة".</div>`;
     const method=val('method','لينك بنك');
-    b=F('الرحلة',sel('trip',trips.map(t=>[t.no,`#${t.no} · ${dshort(t.date)} · ${t.prog}`]),val('trip',trips[0].no)),true)+
+    const cur=E.edit?M.trips.find(t=>String(t.no)===String(val('trip'))):null;
+    const next=M.trips.filter(t=>t.date>=todayStr()&&t.status==='مخطط لها').sort((a,b)=>a.date.localeCompare(b.date))[0];
+    const tDate=cur?cur.date:(next?next.date:''),tProg=cur?cur.prog:(next?next.prog:'');
+    b=F('تاريخ الرحلة',`<input type="date" name="tripDate" value="${attr(tDate)}" required onchange="tripPick()">`)+
+      F('البرنامج',`<input name="prog" list="progs2" value="${attr(tProg)}" oninput="tripPick()" autocomplete="off"><datalist id="progs2">${M.programs.map(p=>`<option value="${attr(p)}">`).join('')}</datalist>`)+
+      `<div id="tp" class="wide tp"></div>`+
       F('تاريخ الدفع',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
       F('النوع',sel('kind',['دفع','استرداد'],val('kind','دفع')))+
       F('اسم الدافع',`<input name="name" value="${attr(val('name'))}" required autocomplete="off">`,true)+
@@ -500,6 +506,13 @@ function formView(type){
   }
   return head+`<form id="ef" class="fgrid" onsubmit="event.preventDefault();saveForm('${type}')">${b}<button class="btn wide" id="esave" type="submit">${ed?'حفظ التعديل':'تسجيل'}</button></form>`}
 
+function tripPick(){const f=document.getElementById('ef');if(!f||!f.tripDate)return;const d=f.tripDate.value,pg=f.prog.value.trim(),box=document.getElementById('tp');
+  if(!d){box.innerHTML='<span class="note">اختار تاريخ الرحلة من الكالندر</span>';return}
+  const nn=x=>String(x||'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').trim();
+  const same=E.meta.trips.filter(t=>t.date===d),hit=pg?same.filter(t=>nn(t.prog)===nn(pg)):same;
+  if(hit.length===1){const t=hit[0];box.className='wide tp ok';box.innerHTML=`✓ هتتربط برحلة <b>${esc(t.prog)}</b> · ${dname(t.date)} · ${esc(t.status)}`;if(!pg)f.prog.value=t.prog;return}
+  if(same.length>1&&!hit.length||hit.length>1){box.className='wide tp warn';box.innerHTML=`فيه ${same.length} رحلات في اليوم ده، اختار البرنامج: `+same.map(t=>`<button type="button" class="chipb" onclick="document.getElementById('ef').prog.value='${attr(t.prog)}';tripPick()">${esc(t.prog)}</button>`).join(' ');return}
+  box.className='wide tp new';box.innerHTML=pg?`مفيش رحلة في التاريخ ده، و<b>هتتسجل رحلة جديدة</b>: ${esc(pg)} · ${dname(d)}`:'مفيش رحلة في التاريخ ده. اكتب البرنامج، وهتتسجل رحلة جديدة لوحدها.'}
 function feeAuto(s){const f=s.form.fee;if(f)f.value=s.value==='لينك بنك'?E.meta.defaults.fee:0}
 function searchView(){const r=E.search;
   let h=`<div class="card"><h2>بحث عن عميل</h2><p class="sub">اكتب الاسم أو جزء منه، أو رقم التليفون</p>
@@ -534,7 +547,7 @@ async function saveForm(type){const f=document.getElementById('ef');const v=Obje
   const w=warnings(type,v);if(w.length&&!confirm(w.join('\n')+'\n\nمتأكد إنك عاوز تسجّل؟'))return;
   const b=document.getElementById('esave');b.disabled=true;b.textContent='جاري الحفظ...';E.msg=E.err=null;
   try{const r=await eapi({action:'save',type,id:E.edit&&E.edit.type===type?E.edit.id:'',data:v});
-    if(r.ok){E.msg=r.msg;E.edit=null;await refreshAll()}else{E.err=r.msg||'حصلت مشكلة';render()}}
+    if(r.ok){E.msg=r.msg.replace(/\d{4}-\d{2}-\d{2}/g,x=>dname(x));E.edit=null;await refreshAll()}else{E.err=r.msg||'حصلت مشكلة';render()}}
   catch(e){if(e.message!=='auth'&&e.message!=='locked'){E.err='تعذر الاتصال. البيانات ماتسجلتش، جرّب تاني.';render()}}}
 async function delEntry(i){const o=E.meta.open[i];if(!confirm('حذف الإدخال ده؟'))return;
   try{const r=await eapi({action:'delete',type:o.type,id:o.id});if(r.ok){E.msg=r.msg;E.edit=null;await refreshAll()}else{E.err=r.msg;render()}}catch(e){}}
