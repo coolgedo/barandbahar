@@ -117,6 +117,10 @@ details.wide{margin-bottom:10px}details.wide summary{cursor:pointer;color:var(--
 .chipb{font:inherit;font-size:.85rem;border:1px solid currentColor;background:transparent;color:inherit;border-radius:16px;padding:2px 10px;margin:2px;cursor:pointer}
 .stockchips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}.stockchips span{background:var(--bg);border:1px solid var(--line);border-radius:16px;padding:3px 10px;font-size:.85rem}
 .acts select{width:auto;margin:0;padding:6px}
+.hbtns{display:flex;align-items:center;gap:8px}
+.infob{font:inherit;font-size:1.05rem;line-height:1;width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--sea);cursor:pointer}
+.tipbox{display:none;font-size:.86rem;color:var(--muted);background:var(--sea-soft);border-radius:10px;padding:10px 12px;margin:4px 0 12px;line-height:1.7}
+.tipbox.show{display:block}
 .srch{display:flex;gap:8px}.srch input{margin:0}.srch .btn{width:auto;padding:8px 18px}
 .warnline{background:var(--warnbg);color:var(--warn);border-radius:10px;padding:8px 12px;font-size:.88rem;margin-bottom:12px}
 </style>
@@ -415,6 +419,8 @@ const FMAP={
   obligation:{date:'تاريخ الاستحقاق',item:'البند',amount:'المبلغ',cat:'التصنيف',note:'ملاحظة'},
   stock:{date:'التاريخ',item:'الصنف',note:'ملاحظة'}};
 const FORMS=[['payment','دفعة مشترك'],['trip','رحلة'],['expense','مصروف'],['obligation','التزام'],['stock','المخزن'],['statement','رصيد كشف البنك'],['search','بحث عن عميل']];
+const TIPS={"trip": "عدد المشتركين والإيراد ورسوم البنك بيتحسبوا لوحدهم من الدفعات.", "obligation": "الالتزام بيظهر في تبويب \"الالتزامات\" ويتحسب مقابل رصيد البنك والخزنة. ولما يتدفع، اضغط \"اتدفع\" تحت، فيتسجل مصروف لوحده.", "stock": "لو كتبت صنف جديد، هيتضاف للمخزن لوحده.", "statement": "اللوحة هتقارن الرصيد ده بالرصيد المحسوب من الحركات، وتنبّهك لو فيه فرق.", "payment": "رسوم البنك بتتحسب مرة واحدة لكل عملية دفع بلينك، حتى لو الدفعة عن كذا شخص. ولو مفيش رحلة في التاريخ اللي اخترته، اكتب البرنامج وهتتسجل رحلة جديدة لوحدها.", "expense": "أي مصروف بنك بيتخصم من رصيد البنك، والكاش من الخزنة."};
+const infoBtn=`<button type="button" class="infob" aria-label="شرح" onclick="this.closest('.card').querySelector('.tipbox').classList.toggle('show')">ⓘ</button>`;
 const todayStr=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const attr=v=>esc(v==null?'':String(v));
 
@@ -431,8 +437,7 @@ function vEntry(){
   h+=E.form==='search'?searchView():`<div class="card">${formView(E.form)}</div>`;
   const open=M.open||[];
   if(E.form==='search')return h+`<p class="note" style="text-align:center"><button class="linkbtn" onclick="entryLogout()">خروج من الإدخال</button></p>`;
-  h+=`<div class="card"><div class="rowhead"><h2>آخر إدخالاتي</h2><span class="tag">${open.length} مفتوح</span></div>
-   <p class="sub">تقدر تعدّل أو تحذف أي حاجة هنا.<br>و بعد "اعتماد نهائي" لو تم تاكيد كل شى وصحيح 100% بتتقفل وتختفي من القايمة، بس أرقامها بتفضل في اللوحة.<br>القايمة بتشيل آخر ${M.maxOpen} إدخالات: لو اكتملت القائمه ، الأقدم بيتعمد لوحده، وكمان أي إدخال بيتعمد بعد ${M.finalDays} أيام. الرحلات اللي لسه تكاليفها ماتسجلتش بتفضل مفتوحة.</p>`;
+  h+=`<div class="card"><div class="rowhead"><h2>آخر إدخالاتي</h2><div class="hbtns"><span class="tag">${open.length} مفتوح</span>${infoBtn}</div></div><div class="tipbox">تقدر تعدّل أو تحذف أي حاجة هنا.<br>و بعد "اعتماد نهائي" لو تم تاكيد كل شى وصحيح 100% بتتقفل وتختفي من القايمة، بس أرقامها بتفضل في اللوحة.<br>القايمة بتشيل آخر ${M.maxOpen} إدخالات: لو اكتملت القائمه ، الأقدم بيتعمد لوحده، وكمان أي إدخال بيتعمد بعد ${M.finalDays} أيام. الرحلات اللي لسه تكاليفها ماتسجلتش بتفضل مفتوحة.</div>`;
   if(!open.length)h+=`<div class="empty">مفيش إدخالات مفتوحة.</div>`;
   else h+=`<ul class="items">${open.map((o,i)=>`<li><div><b>${itemTitle(o)}</b><span class="note">${esc(o.time||'')}</span></div>
      <div class="acts"><button class="ib" onclick="editEntry(${i})" aria-label="تعديل">✏️</button><button class="ib" onclick="delEntry(${i})" aria-label="حذف">🗑️</button></div></li>`).join('')}</ul>
@@ -455,7 +460,8 @@ function F(label,html,wide){return `<label class="${wide?'wide':''}">${label}${h
 
 function formView(type){
   const M=E.meta,d=M.defaults,ed=E.edit&&E.edit.type===type;
-  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك',obligation:'التزام',stock:'حركة المخزن'}[type]}</h2>${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}</div>`;
+  const tip=TIPS[type];
+  const head=`<div class="rowhead"><h2>${ed?'تعديل ':'تسجيل '}${{payment:'دفعة مشترك',trip:'رحلة',expense:'مصروف',statement:'رصيد كشف البنك',obligation:'التزام',stock:'حركة المخزن'}[type]}</h2><div class="hbtns">${ed?`<button class="linkbtn" onclick="cancelEdit()">إلغاء التعديل</button>`:''}${tip?infoBtn:''}</div></div>${tip?`<div class="tipbox">${tip}</div>`:''}`;
   let b='';
   if(type==='payment'){
     const method=val('method','لينك بنك');
@@ -472,7 +478,7 @@ function formView(type){
       F('عدد الأشخاص',`<input name="persons" type="number" min="1" step="1" inputmode="numeric" value="${attr(val('persons',1))}" required>`)+
       F('المبلغ الإجمالي',`<input name="amount" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('amount'))}" required>`)+
       F('طريقة الدفع',sel('method',M.payMethods,method,`onchange="feeAuto(this)"`))+
-      F('رسوم البنك <span class="note">(مرة واحدة للعملية)</span>',`<input name="fee" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('fee',method==='لينك بنك'?d.fee:0))}">`)+
+      F('رسوم البنك',`<input name="fee" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('fee',method==='لينك بنك'?d.fee:0))}">`)+
       F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true);
   }
   if(type==='trip'){
@@ -494,8 +500,7 @@ function formView(type){
       F('دفع الأكل',sel('foodMethod',cm,val('foodMethod','')))+
       F('مصروفات أخرى للرحلة',`<input name="other" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('other'))}">`)+
       F('دفع المصروفات الأخرى',sel('otherMethod',cm,val('otherMethod','')))+
-      F('ملاحظات',`<input name="note" value="${attr(val('note'))}">`,true)+
-      `<p class="note wide">عدد المشتركين والإيراد ورسوم البنك بيتحسبوا لوحدهم من الدفعات.</p>`;
+      F('ملاحظات',`<input name="note" value="${attr(val('note'))}">`,true);
   }
   if(type==='expense'){
     b=F('التاريخ',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
@@ -510,8 +515,7 @@ function formView(type){
       F('التصنيف',sel('cat',M.categories,val('cat','تراخيص وحكومية')))+
       F('البند',`<input name="item" value="${attr(val('item'))}" required placeholder="مثلًا: تجديد الترخيص، أتعاب مكتب التدقيق">`,true)+
       F('المبلغ',`<input name="amount" type="number" min="0" step="0.001" inputmode="decimal" value="${attr(val('amount'))}" required>`)+
-      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`)+
-      `<p class="note wide">الالتزام بيظهر في تبويب "الالتزامات" ويتحسب مقابل رصيد البنك والخزنة. ولما يتدفع، اضغط "اتدفع" تحت، فيتسجل مصروف لوحده.</p>`;
+      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`);
   }
   if(type==='stock'){
     const sk={'طلع':'طلع مع رحلة','رجع':'رجع من رحلة','مفقود أو تالف':'مفقود أو تالف','إضافة':'إضافة (شراء)'};
@@ -526,14 +530,12 @@ function formView(type){
       F('العدد',`<input name="qty" type="number" min="1" step="1" inputmode="numeric" value="${attr(qty)}" required>`)+
       `<div class="wide fgrid" id="stTrip">${F('تاريخ الرحلة',`<input type="date" name="tripDate" value="${attr(tD)}" onchange="tripPick()">`)}${F('البرنامج',`<input name="prog" value="${attr(tP)}" oninput="tripPick()" autocomplete="off">`)}<div id="tp" class="wide tp"></div></div>`+
       F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true)+
-      (stock.length?`<div class="wide"><h3>الموجود دلوقتي</h3><div class="stockchips">${stock.map(x=>`<span>${esc(x.item)} <b>${x.now}</b>${x.outside>0?` <small>(${x.outside} برّه)</small>`:''}</span>`).join('')}</div></div>`:'')+
-      `<p class="note wide">لو كتبت صنف جديد، هيتضاف للمخزن لوحده.</p>`;
+      (stock.length?`<div class="wide"><h3>الموجود دلوقتي</h3><div class="stockchips">${stock.map(x=>`<span>${esc(x.item)} <b>${x.now}</b>${x.outside>0?` <small>(${x.outside} برّه)</small>`:''}</span>`).join('')}</div></div>`:'');
   }
   if(type==='statement'){
     b=F('تاريخ الكشف',`<input type="date" name="date" value="${attr(val('date',todayStr()))}" required>`)+
       F('الرصيد في الكشف',`<input name="balance" type="number" step="0.001" inputmode="decimal" value="${attr(val('balance'))}" required>`)+
-      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true)+
-      `<p class="note wide">اللوحة هتقارن الرصيد ده بالرصيد المحسوب من الحركات، وتنبّهك لو فيه فرق.</p>`;
+      F('ملاحظة',`<input name="note" value="${attr(val('note'))}">`,true);
   }
   let tail='';
   if(type==='obligation'&&!ed){const ob=M.obligations||[];
