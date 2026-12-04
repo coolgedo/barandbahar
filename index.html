@@ -588,7 +588,8 @@ function warnings(type,v){const w=[];const n=k=>v[k]===''||v[k]==null?null:Numbe
 async function saveForm(type){const f=document.getElementById('ef');const v=Object.fromEntries(new FormData(f).entries());
   const w=warnings(type,v);if(w.length&&!confirm(w.join('\n')+'\n\nمتأكد إنك عاوز تسجّل؟'))return;
   const b=document.getElementById('esave');b.disabled=true;b.textContent='جاري الحفظ...';E.msg=E.err=null;
-  try{const r=await eapi({action:'save',type,id:E.edit&&E.edit.type===type?E.edit.id:'',data:v});
+  try{let r=await eapi({action:'save',type,id:E.edit&&E.edit.type===type?E.edit.id:'',data:v});
+    if(!r.ok&&r.error==='duplicate'){if(confirm('⚠️ '+r.msg+'\n\nتسجّلها برضه؟'))r=await eapi({action:'save',type,id:'',data:Object.assign({},v,{force:'1'})});else{b.disabled=false;b.textContent='تسجيل';E.err='ماتسجلش، لأنها شبه حاجة متسجلة قبل كده.';render();return}}
     if(r.ok){E.msg=r.msg.replace(/\d{4}-\d{2}-\d{2}/g,x=>dname(x));E.edit=null;await refreshAll()}else{E.err=r.msg||'حصلت مشكلة';render()}}
   catch(e){if(e.message!=='auth'&&e.message!=='locked'){E.err='تعذر الاتصال. البيانات ماتسجلتش، جرّب تاني.';render()}}}
 async function delEntry(i){const o=E.meta.open[i];if(!confirm('حذف الإدخال ده؟'))return;
